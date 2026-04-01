@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>PathQuest AI · Decision Intelligence Engine</title>
+    <!-- PDF.js for PDF text extraction -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none;
+            font-family: 'Times New Roman', Times, serif;
+        }
+
+        /* Custom Purple Star Cursor */
+        .custom-cursor {
+            width: 28px;
+            height: 28px;
+            pointer-events: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 9999;
+            transform: translate(-40%, -40%);
+            transition: transform 0.08s ease, width 0.2s, height 0.2s, filter 0.2s;
+            filter: drop-shadow(0 4px 8px rgba(168, 185, 255, 0.4));
+        }
+        .star-svg { width: 100%; height: 100%; fill: #a8b9ff; stroke: #c4d0ff; stroke-width: 1.5; filter: drop-shadow(0 0 6px #a8b9ff); }
+        .custom-cursor.hold-active { width: 42px; height: 42px; filter: drop-shadow(0 0 18px #c4d0ff); }
+        
+        body {
+            background: linear-gradient(145deg, #12101e 0%, #1e1735 100%);
+            min-height: 100vh;
+            color: #ffffff;
+            padding: 1.8rem 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative;
+        }
+        .app-container {
+            max-width: 1100px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        
+        /* ========== MODERN HEADER ========== */
+        .modern-header {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(168, 185, 255, 0.2);
+        }
+        
+        /* Logo Container - Refined Cute Robot with Path Lines */
+        .logo-container {
+            flex-shrink: 0;
+            transition: transform 0.2s ease;
+        }
+        .logo-container:hover {
+            transform: scale(1.02);
+        }
+        .logo-svg {
+            width: 56px;
+            height: 56px;
+            display: block;
+            filter: drop-shadow(0 2px 12px rgba(168, 185, 255, 0.35));
+        }
+        
+        /* Brand Text */
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+        .app-name {
+            font-size: 1.8rem;
+            font-weight: 500;
+            background: linear-gradient(130deg, #ffffff, #c4d0ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.3px;
+            font-family: 'Times New Roman', Times, serif;
+        }
+        .subtitle {
+            font-size: 0.75rem;
+            color: #a8b9ff;
+            letter-spacing: 0.3px;
+            font-family: 'Times New Roman', Times, serif;
+            opacity: 0.85;
+        }
+        
+        /* Rest of existing styles with ice blue consistency */
+        .upload-area {
+            background: #1f1937;
+            border: 2px dashed #a8b9ff;
+            border-radius: 50px;
+            padding: 2rem 2.5rem;
+            margin: 1.8rem 0 2rem;
+            text-align: center;
+            transition: background 0.2s;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.6);
+        }
+        .upload-area:hover, .upload-area.dragover { background: #2a2247; border-color: #c4d0ff; }
+        .upload-area .big-icon { font-size: 3rem; filter: drop-shadow(0 0 6px #a8b9ff); color: #ffffff; }
+        .upload-area p { font-size: 1.3rem; color: #ffffff; }
+        .upload-area small { color: #a8b9ff; }
+        #file-list { margin-top: 15px; color: #c4d0ff; font-size: 0.9rem; max-height: 100px; overflow-y: auto; }
+
+        .interview-panel {
+            background: linear-gradient(135deg, #1a1338, #120e2a);
+            border-radius: 48px;
+            padding: 2rem;
+            margin: 1.5rem 0;
+            border: 1px solid #a8b9ff;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        .step-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 2px; color: #a8b9ff; margin-bottom: 0.5rem; }
+        .step-question { font-size: 1.5rem; font-weight: 500; margin-bottom: 1rem; color: #ffffff; }
+        .step-input {
+            width: 100%; background: #0f0a24; border: 2px solid #8a77e0; border-radius: 60px;
+            padding: 1rem 1.5rem; font-size: 1.1rem; color: #ffffff;
+        }
+        textarea.step-input { border-radius: 28px; resize: vertical; min-height: 100px; }
+        .multi-select-grid { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+        .priority-option {
+            background: #271f41; padding: 0.8rem 1.8rem; border-radius: 60px; font-size: 1.2rem;
+            cursor: pointer; border: 2px solid transparent; transition: 0.2s;
+            color: #ffffff;
+        }
+        .priority-option.selected { background: #a8b9ff; border-color: #ffffff; box-shadow: 0 0 15px #a8b9ff; color: #1a1338; }
+        .next-btn { background: #a8b9ff; border: none; padding: 1rem 2rem; font-size: 1.2rem; font-weight: 600; border-radius: 60px; color: #1a1338; cursor: pointer; margin-top: 1rem; }
+        .next-btn:hover { background: #c4d0ff; transform: scale(1.02); }
+
+        .hold-area {
+            background: #1d1135; border-radius: 120px; margin: 2rem 0 1.5rem; padding: 1.8rem 2.5rem;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+            border: 2px solid #a8b9ff; box-shadow: 0 0 30px #5a6eff; cursor: pointer;
+            transition: all 0.1s ease;
+        }
+        .hold-area.pressed { background: #4b2f8a; border-color: #ffffff; transform: scale(1.01); }
+        .hold-left { font-size: 2rem; display: flex; align-items: center; gap: 15px; color: #ffffff; }
+        .hold-left strong { color: #c4d0ff; }
+        .hold-progress { height: 4px; background: #32284e; border-radius: 4px; margin-top: -0.8rem; margin-bottom: 1rem; overflow: hidden; }
+        .hold-progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #a8b9ff, #7a8eff); transition: width 0.05s linear; }
+
+        .ai-verdict {
+            background: linear-gradient(135deg, #0f0922, #1a1238); border-radius: 48px; padding: 2rem;
+            margin: 2rem 0; border: 1px solid #a8b9ff; box-shadow: 0 0 40px rgba(168, 185, 255, 0.25);
+        }
+        .verdict-header { font-size: 1.6rem; font-weight: 500; margin-bottom: 1.5rem; border-left: 5px solid #a8b9ff; padding-left: 1rem; color: #ffffff; }
+        .analysis-block { margin: 1.5rem 0; border-bottom: 1px solid #2f2555; padding-bottom: 1.2rem; }
+        .block-title { font-size: 1.3rem; font-weight: 600; color: #a8b9ff; margin-bottom: 0.8rem; }
+        .scenario-list { margin: 0.5rem 0 0 1.5rem; }
+        .scenario-list li { margin: 0.4rem 0; list-style-type: none; position: relative; }
+        .scenario-list li:before { content: "★"; color: #a8b9ff; position: absolute; left: -1.5rem; font-size: 1rem; }
+        .metrics-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .metrics-table th, .metrics-table td { padding: 0.8rem; text-align: left; border-bottom: 1px solid #2f2555; color: #ffffff; }
+        .metrics-table th { color: #a8b9ff; font-weight: 500; }
+        .score-highlight { color: #a8b9ff; font-weight: 600; }
+        .btn-group { display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
+        .action-btn { background: #271f41; border: 2px solid #a8b9ff; color: #ffffff; padding: 0.6rem 1.3rem; border-radius: 60px; cursor: pointer; transition: 0.2s; }
+        .action-btn:hover { background: #3a2a6a; transform: scale(1.02); border-color: #c4d0ff; }
+        .copy-btn { background: #271f41; border: 2px solid #a8b9ff; color: #ffffff; padding: 0.8rem 2rem; border-radius: 60px; cursor: pointer; margin-top: 1rem; display: inline-block; }
+        .hidden { display: none !important; }
+        .skeleton-loading { animation: pulse 1.5s infinite; background: rgba(168, 185, 255, 0.1); border-radius: 24px; padding: 2rem; margin: 1rem 0; }
+        @keyframes pulse { 0% { opacity: 0.6; } 50% { opacity: 1; } 100% { opacity: 0.6; } }
+        @keyframes vibrateAnim { 0% { transform: translate(0); } 20% { transform: translate(-3px, 0); } 40% { transform: translate(3px, 0); } 100% { transform: translate(0); } }
+        .vibrate { animation: vibrateAnim 0.2s ease-in-out; }
+        .footer-note { text-align: center; color: #7a8eff; margin-top: 2rem; font-size: 0.9rem; }
+
+        .chat-popup {
+            position: fixed; bottom: 30px; right: 30px; width: 450px; background: #1a1233;
+            border-radius: 40px; padding: 1.5rem; border: 3px solid #a8b9ff; z-index: 1000;
+            transition: transform 0.3s ease; box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+        .chat-popup.minimized { transform: translateY(calc(100% - 70px)); }
+        .chat-header { display: flex; justify-content: space-between; margin-bottom: 1rem; cursor: pointer; align-items: center; }
+        .chat-title { font-size: 1.4rem; color: #ffffff; display: flex; align-items: center; gap: 8px; }
+        .chat-messages { background: #0e0823; border-radius: 30px; padding: 1rem; min-height: 320px; max-height: 420px; overflow-y: auto; margin-bottom: 1rem; }
+        .chat-message { margin: 0.7rem 0; padding: 0.7rem 1rem; border-radius: 25px; width: fit-content; max-width: 85%; white-space: pre-wrap; line-height: 1.4; }
+        .user-message { background: #2f2560; margin-left: auto; border-bottom-right-radius: 6px; color: #ffffff; }
+        .ai-message { background: #2a1f55; border-bottom-left-radius: 6px; color: #ffffff; }
+        .chat-input-area { display: flex; gap: 0.5rem; }
+        .chat-input { flex: 1; background: #0f0a24; border: 2px solid #a8b9ff; border-radius: 40px; padding: 0.7rem 1.2rem; color: #ffffff; outline: none; }
+        .chat-send { background: #a8b9ff; border-radius: 40px; padding: 0.6rem 1.2rem; cursor: pointer; font-weight: 500; color: #1a1338; }
+        .typing-indicator { color: #a8b9ff; font-style: italic; padding: 0.5rem; font-size: 0.85rem; background: transparent !important; }
+    </style>
+</head>
+<body>
+    <div class="custom-cursor" id="purpleStarCursor"><svg viewBox="0 0 32 32" class="star-svg"><path d="M16 2 L20 12 L31 12 L22 19 L26 30 L16 23 L6 30 L10 19 L1 12 L12 12 Z"/></svg></div>
+
+    <div class="app-container">
+        <!-- Modern SaaS Header with Refined Cute Robot Logo -->
+        <div class="modern-header">
+            <div class="logo-container">
+                <svg class="logo-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="glowSoft" cx="50%" cy="50%" r="55%">
+                            <stop offset="0%" stop-color="#a8b9ff" stop-opacity="0.2"/>
+                            <stop offset="100%" stop-color="#4a2f8a" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="pathGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#a8b9ff"/>
+                            <stop offset="100%" stop-color="#c4d0ff"/>
+                        </linearGradient>
+                        <filter id="glowEye" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur in="SourceAlpha" stdDeviation="1.5"/>
+                            <feMerge>
+                                <feMergeNode in="offsetblur" />
+                                <feMergeNode in="SourceGraphic" />
+                            </feMerge>
+                        </filter>
+                    </defs>
+                    
+                    <!-- Soft background glow -->
+                    <circle cx="50" cy="50" r="48" fill="url(#glowSoft)"/>
+                    
+                    <!-- Friendly Robot Head - Soft rounded geometry -->
+                    <rect x="28" y="30" width="44" height="48" rx="18" fill="#1a1338" stroke="#a8b9ff" stroke-width="1.5"/>
+                    
+                    <!-- Expressive eyes with subtle glow -->
+                    <circle cx="38" cy="48" r="5.5" fill="#ffffff" stroke="#a8b9ff" stroke-width="1.2"/>
+                    <circle cx="62" cy="48" r="5.5" fill="#ffffff" stroke="#a8b9ff" stroke-width="1.2"/>
+                    <!-- Pupils with sparkle -->
+                    <circle cx="36" cy="46" r="2" fill="#1a1338"/>
+                    <circle cx="60" cy="46" r="2" fill="#1a1338"/>
+                    <circle cx="34" cy="44" r="1" fill="#a8b9ff" opacity="0.9"/>
+                    <circle cx="58" cy="44" r="1" fill="#a8b9ff" opacity="0.9"/>
+                    
+                    <!-- Soft blush accents -->
+                    <circle cx="30" cy="58" r="2.5" fill="#a8b9ff" opacity="0.35"/>
+                    <circle cx="70" cy="58" r="2.5" fill="#a8b9ff" opacity="0.35"/>
+                    
+                    <!-- Friendly smile -->
+                    <path d="M44 66 Q50 74 56 66" stroke="#a8b9ff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.9"/>
+                    
+                    <!-- Cute antenna with glow -->
+                    <path d="M50 30 L50 18 L53 23 L50 18 L47 23" stroke="#a8b9ff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                    <circle cx="50" cy="18" r="3.5" fill="#a8b9ff" stroke="#ffffff" stroke-width="0.8">
+                        <animate attributeName="opacity" values="0.7;1;0.7" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    
+                    <!-- DECISION-MAKING PATH LINES - Integrated structured thinking element -->
+                    <!-- Main branching path from robot's core, representing analytics and decision systems -->
+                    <path d="M50 72 L50 78 L42 84 L50 78 L58 84" stroke="url(#pathGradient)" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.9"/>
+                    <!-- Decision nodes as glowing dots along the path -->
+                    <circle cx="50" cy="78" r="2.2" fill="#a8b9ff" filter="url(#glowEye)">
+                        <animate attributeName="opacity" values="0.8;1;0.8" dur="1.8s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="42" cy="84" r="2" fill="#a8b9ff"/>
+                    <circle cx="58" cy="84" r="2" fill="#a8b9ff"/>
+                    
+                    <!-- Additional path lines extending from robot head, symbolizing branching choices -->
+                    <path d="M28 58 L18 58 L14 52" stroke="url(#pathGradient)" stroke-width="1.4" fill="none" stroke-dasharray="3 2" opacity="0.7"/>
+                    <path d="M72 58 L82 58 L86 52" stroke="url(#pathGradient)" stroke-width="1.4" fill="none" stroke-dasharray="3 2" opacity="0.7"/>
+                    
+                    <!-- Inner nodes representing data points / analytics -->
+                    <circle cx="18" cy="58" r="1.5" fill="#a8b9ff" opacity="0.8"/>
+                    <circle cx="82" cy="58" r="1.5" fill="#a8b9ff" opacity="0.8"/>
+                    <circle cx="14" cy="52" r="1.2" fill="#c4d0ff" opacity="0.7"/>
+                    <circle cx="86" cy="52" r="1.2" fill="#c4d0ff" opacity="0.7"/>
+                    
+                    <!-- Tiny floating decision sparkles -->
+                    <circle cx="20" cy="44" r="1" fill="#a8b9ff" opacity="0.6"/>
+                    <circle cx="80" cy="44" r="1" fill="#a8b9ff" opacity="0.6"/>
+                    <circle cx="26" cy="70" r="0.8" fill="#c4d0ff" opacity="0.5"/>
+                    <circle cx="74" cy="70" r="0.8" fill="#c4d0ff" opacity="0.5"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <div class="app-name">PathQuest</div>
+                <div class="subtitle">Powered by PathBot AI</div>
+            </div>
+        </div>
+
+        <!-- Header description -->
+        <div class="header-text" style="margin-bottom: 1.5rem;">
+            <p style="color: #a8b9ff; font-size: 1rem;">Add your offers, notes, or screenshots — I'll analyze them and extract key insights.</p>
+        </div>
+
+        <!-- MULTI-FILE UPLOAD with text extraction -->
+        <div class="upload-area" id="uploadArea"><div class="big-icon">📁</div><p>MULTI-FILE UPLOAD<br>(OFFERS, NOTES, SCREENSHOTS)</p><small>click or drag files (PDF, images, text) — text extraction enabled</small><div id="file-list"></div></div>
+        <input type="file" id="fileInput" multiple accept=".png,.jpg,.jpeg,.pdf,.txt,.doc,.docx" style="display: none;">
+
+        <div class="interview-panel" id="interviewPanel"><div id="stepContainer"></div></div>
+        <div id="holdContainer" class="hidden">
+            <div class="hold-area" id="holdArea">
+                <div class="hold-left">⟡ <strong>HOLD FOR VERDICT</strong> ⟡</div>
+            </div>
+            <div class="hold-progress"><div class="hold-progress-fill" id="progressFill"></div></div>
+        </div>
+        <div id="aiVerdict" class="ai-verdict hidden"><div class="verdict-header">PathBot AI · Decision Intelligence Analysis</div><div id="verdictContent"></div><div class="btn-group"><button class="action-btn" id="explainBtn">Explain My Score</button><button class="action-btn" id="exportBtn">Export Report (PDF)</button><button class="action-btn" id="rerunBtn">Re-Run Analysis</button></div></div>
+        <button id="copyBtn" class="copy-btn hidden">Copy Summary</button>
+        <div class="footer-note">© 2026 Wendy Xie · PathQuest AI · Decision Intelligence System</div>
+    </div>
+
+    <div class="chat-popup" id="chatPopup">
+        <div class="chat-header"><div class="chat-title">PathBot AI · Decision Intelligence</div><div class="chat-toggle" id="chatToggle">−</div></div>
+        <div class="chat-messages" id="chatMessages"><div class="chat-message ai-message">Hi, I'm PathBot — your decision intelligence system. I help you evaluate complex choices using structured analysis, scenario modeling, and transparent reasoning. Complete a quick input or upload your options and I'll generate a clear comparison with scores, tradeoffs, and projected outcomes.</div></div>
+        <div class="chat-input-area"><input class="chat-input" id="chatInput" placeholder="Ask about scores, tradeoffs, or file contents..."><button class="chat-send" id="chatSendBtn">Send</button></div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+        // State
+        let interviewData = { optionA: { title: "", details: "" }, optionB: { title: "", details: "" }, priorities: [], followupAnswers: {} };
+        let step = 0;
+        let currentAnalysis = null;
+        let uploadedFiles = [];
+        let extractedTexts = [];
+
+        const stepContainer = document.getElementById('stepContainer');
+        const holdContainer = document.getElementById('holdContainer');
+        const verdictDiv = document.getElementById('aiVerdict');
+        const verdictContent = document.getElementById('verdictContent');
+        const copyBtn = document.getElementById('copyBtn');
+        const cursor = document.getElementById('purpleStarCursor');
+        document.addEventListener('mousemove', (e) => { cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px'; });
+
+        // FILE UPLOAD
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileListDiv = document.getElementById('file-list');
+
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+            for (let i = 1; i <= Math.min(pdf.numPages, 10); i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                fullText += textContent.items.map(item => item.str).join(' ') + '\n';
+            }
+            return fullText.substring(0, 3000);
+        }
+
+        async function extractTextFromFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext === 'pdf') return await extractTextFromPDF(file);
+            if (ext === 'txt') return await file.text();
+            return `[File: ${file.name} - content noted for reference]`;
+        }
+
+        async function processFiles(files) {
+            uploadedFiles = Array.from(files);
+            extractedTexts = [];
+            for (const file of uploadedFiles) {
+                try {
+                    const text = await extractTextFromFile(file);
+                    extractedTexts.push({ name: file.name, content: text });
+                } catch(e) { extractedTexts.push({ name: file.name, content: "Extraction limited" }); }
+            }
+            updateFileListDisplay();
+        }
+
+        function updateFileListDisplay() {
+            if (uploadedFiles.length === 0) { fileListDiv.innerText = ''; return; }
+            let names = uploadedFiles.map(f => `📄 ${f.name}`);
+            fileListDiv.innerText = '📎 ' + names.join(' · ');
+        }
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+        uploadArea.addEventListener('drop', async (e) => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length) await processFiles(files);
+        });
+        fileInput.addEventListener('change', async (e) => { if (e.target.files.length) await processFiles(e.target.files); });
+
+        // Render interview steps
+        function renderStep() {
+            if (step === 0) {
+                stepContainer.innerHTML = `<div class="interview-step"><div class="step-label">STEP 1/6</div><div class="step-question">Option A</div><input class="step-input" id="optATitle" placeholder="e.g., Senior PM, SF" value="${interviewData.optionA.title}"><div style="margin-top:1rem;"><div class="step-label">Details (comp, location, benefits)</div><textarea class="step-input" id="optADetails" placeholder="e.g., $145k, 15% bonus, hybrid">${interviewData.optionA.details}</textarea></div><button class="next-btn" onclick="nextStep()">Continue →</button></div>`;
+            } else if (step === 1) {
+                stepContainer.innerHTML = `<div class="interview-step"><div class="step-label">STEP 2/6</div><div class="step-question">Option B</div><input class="step-input" id="optBTitle" placeholder="e.g., Founding Engineer, Austin" value="${interviewData.optionB.title}"><div style="margin-top:1rem;"><div class="step-label">Details (comp, equity, work mode)</div><textarea class="step-input" id="optBDetails" placeholder="e.g., $95k + 2.5% equity, remote">${interviewData.optionB.details}</textarea></div><button class="next-btn" onclick="nextStep()">Continue →</button></div>`;
+            } else if (step === 2) {
+                const prioritiesList = ['income', 'stability', 'growth', 'lifestyle', 'mission'];
+                const priorityNames = { income: 'Income', stability: 'Stability', growth: 'Growth', lifestyle: 'Lifestyle', mission: 'Mission' };
+                stepContainer.innerHTML = `<div class="interview-step"><div class="step-label">STEP 3/6</div><div class="step-question">Select Your Priorities</div><div class="multi-select-grid" id="priorityGrid">${prioritiesList.map(p => `<div class="priority-option ${interviewData.priorities.includes(p) ? 'selected' : ''}" data-prio="${p}">${priorityNames[p]}</div>`).join('')}</div><button class="next-btn" onclick="savePrioritiesAndNext()">Continue →</button></div>`;
+                document.querySelectorAll('.priority-option').forEach(el => {
+                    el.addEventListener('click', () => {
+                        const prio = el.dataset.prio;
+                        if (interviewData.priorities.includes(prio)) {
+                            interviewData.priorities = interviewData.priorities.filter(p => p !== prio);
+                            el.classList.remove('selected');
+                        } else {
+                            interviewData.priorities.push(prio);
+                            el.classList.add('selected');
+                        }
+                    });
+                });
+            } else if (step === 3) {
+                const hasBoth = interviewData.priorities.includes('growth') && interviewData.priorities.includes('stability');
+                if (hasBoth && !interviewData.followupAnswers.clarity) {
+                    stepContainer.innerHTML = `<div class="interview-step"><div class="step-label">STEP 4/6</div><div class="step-question">Both Growth & Stability selected. Which matters slightly more?</div><div class="multi-select-grid"><div class="priority-option" data-followup="growth">Growth</div><div class="priority-option" data-followup="stability">Stability</div></div><button class="next-btn" id="followupNext">Continue →</button></div>`;
+                    document.querySelectorAll('[data-followup]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            interviewData.followupAnswers.clarity = el.dataset.followup;
+                            document.querySelectorAll('[data-followup]').forEach(e => e.classList.remove('selected'));
+                            el.classList.add('selected');
+                        });
+                    });
+                    document.getElementById('followupNext').onclick = () => { step = 4; renderStep(); };
+                    return;
+                }
+                step = 4; renderStep();
+            } else if (step === 4) {
+                stepContainer.innerHTML = `<div class="interview-step"><div class="step-label">STEP 5/6 · Review</div><div class="step-question">Ready to Analyze?</div><div style="background:#0f0a24; border-radius:32px; padding:1.2rem;"><p><strong>A:</strong> ${interviewData.optionA.title || '—'} — ${interviewData.optionA.details || '—'}</p><p><strong>B:</strong> ${interviewData.optionB.title || '—'} — ${interviewData.optionB.details || '—'}</p><p><strong>Priorities:</strong> ${interviewData.priorities.join(', ') || 'none'}</p>${interviewData.followupAnswers.clarity ? `<p><strong>Focus:</strong> ${interviewData.followupAnswers.clarity}</p>` : ''}${uploadedFiles.length ? `<p>📁 ${uploadedFiles.length} file(s) analyzed</p>` : ''}</div><button class="next-btn" onclick="completeInterview()">Generate → Hold for Verdict</button></div>`;
+            }
+        }
+
+        window.nextStep = function() {
+            if (step === 0) {
+                const title = document.getElementById('optATitle')?.value || '';
+                const details = document.getElementById('optADetails')?.value || '';
+                if (!title.trim()) { alert("Enter Option A details"); return; }
+                interviewData.optionA = { title: title.trim(), details: details.trim() };
+                step = 1;
+            } else if (step === 1) {
+                const title = document.getElementById('optBTitle')?.value || '';
+                const details = document.getElementById('optBDetails')?.value || '';
+                if (!title.trim()) { alert("Enter Option B details"); return; }
+                interviewData.optionB = { title: title.trim(), details: details.trim() };
+                step = 2;
+            }
+            renderStep();
+        };
+        window.savePrioritiesAndNext = function() {
+            if (interviewData.priorities.length === 0) { alert("Select at least one priority"); return; }
+            step = 3; renderStep();
+        };
+        window.completeInterview = function() {
+            step = 5; renderStep();
+            document.getElementById('interviewPanel').classList.add('hidden');
+            holdContainer.classList.remove('hidden');
+            copyBtn.classList.remove('hidden');
+        };
+
+        function generateEliteAnalysis() {
+            const optA = interviewData.optionA, optB = interviewData.optionB;
+            const priorities = interviewData.priorities;
+            const clarity = interviewData.followupAnswers.clarity;
+            
+            const getUpside = (opt, isA) => { let base = 40; if (opt.details.toLowerCase().includes('equity')) base += 30; if (opt.details.toLowerCase().includes('growth')) base += 15; if (priorities.includes('growth')) base += (isA ? 10 : 15); return Math.min(95, base); };
+            const getRisk = (opt) => { let base = 30; if (opt.details.toLowerCase().includes('startup')) base += 40; if (opt.details.toLowerCase().includes('seed')) base += 20; if (opt.details.toLowerCase().includes('401k')) base -= 25; return Math.min(85, base); };
+            const getFlexibility = (opt) => { let base = 50; if (opt.details.toLowerCase().includes('remote')) base += 25; if (opt.details.toLowerCase().includes('hybrid')) base += 15; return Math.min(95, base); };
+            const getGrowth = (opt, isA) => { let base = 45; if (opt.details.toLowerCase().includes('equity')) base += 25; if (priorities.includes('growth')) base += (isA ? 10 : 20); return Math.min(95, base); };
+            const getStability = (opt) => { let base = 40; if (opt.details.toLowerCase().includes('401k')) base += 25; if (opt.details.toLowerCase().includes('benefits')) base += 15; if (opt.details.toLowerCase().includes('startup')) base -= 30; return Math.min(95, base); };
+            
+            const upsideA = getUpside(optA, true), upsideB = getUpside(optB, false);
+            const riskA = getRisk(optA), riskB = getRisk(optB);
+            const flexibilityA = getFlexibility(optA), flexibilityB = getFlexibility(optB);
+            const growthA = getGrowth(optA, true), growthB = getGrowth(optB, false);
+            const stabilityA = getStability(optA), stabilityB = getStability(optB);
+            
+            let weightStability = priorities.includes('stability') ? 0.35 : 0.2, weightGrowth = priorities.includes('growth') ? 0.35 : 0.2, weightUpside = priorities.includes('income') ? 0.2 : 0.15;
+            if (clarity === 'stability') weightStability += 0.1;
+            if (clarity === 'growth') weightGrowth += 0.1;
+            
+            const scoreA = Math.round(stabilityA * weightStability + growthA * weightGrowth + upsideA * weightUpside + (100-riskA) * 0.15 + flexibilityA * 0.1);
+            const scoreB = Math.round(stabilityB * weightStability + growthB * weightGrowth + upsideB * weightUpside + (100-riskB) * 0.15 + flexibilityB * 0.1);
+            const recommendation = scoreA >= scoreB ? optA.title : optB.title;
+            
+            return `
+                <div class="analysis-block"><div class="block-title">STEP 1 — Decision Framing</div><p>Evaluating <strong>${optA.title}</strong> (${optA.details}) against <strong>${optB.title}</strong> (${optB.details}). Primary criteria: ${priorities.join(', ')}${clarity ? ` with emphasis on ${clarity}` : ''}.</p></div>
+                <div class="analysis-block"><div class="block-title">STEP 2 — Key Decision Drivers</div><p>• Compensation structure & upside potential<br>• Role stability vs growth trajectory<br>• Work flexibility & lifestyle alignment<br>• Risk exposure & downside protection<br>• Long-term optionality & skill development</p></div>
+                <div class="analysis-block"><div class="block-title">STEP 3 — Comparative Metrics Dashboard</div>
+                <table class="metrics-table"><thead> <tr><th>Metric</th><th>${optA.title}</th><th>${optB.title}</th></tr> </thead>
+                <tbody> <tr><td>PathBot Score (PDS)</td><td class="score-highlight">${scoreA}/100</td><td class="score-highlight">${scoreB}/100</td></tr>
+                <tr><td>Upside Potential</td><td>${upsideA}</td><td>${upsideB}</td></tr>
+                <tr><td>Risk Exposure</td><td>${riskA}</td><td>${riskB}</td></tr>
+                <tr><td>Flexibility Index</td><td>${flexibilityA}</td><td>${flexibilityB}</td></tr>
+                <tr><td>Growth</td><td>${growthA}</td><td>${growthB}</td></tr>
+                <tr><td>Stability</td><td>${stabilityA}</td><td>${stabilityB}</td></tr></tbody></table>
+                <p>Interpretation: ${optA.title} demonstrates ${scoreA > scoreB ? 'superior' : 'lower'} overall alignment with your priorities.</p></div>
+                <div class="analysis-block"><div class="block-title">STEP 4 — Scenario Simulation</div>
+                <p><strong>${optA.title}</strong></p><ul class="scenario-list"><li>Best Case: ${optA.details.includes('equity') ? 'Equity liquidity event + promotion → 2.5x current value' : 'Rapid advancement to leadership, 35% TC increase'}</li><li>Expected Case: Steady progression, 5-8% annual growth</li><li>Worst Case: Career plateau, minimal advancement opportunities</li></ul>
+                <p><strong>${optB.title}</strong></p><ul class="scenario-list"><li>Best Case: ${optB.details.includes('equity') ? 'Acquisition/IPO → 3-5x equity return' : 'Fast-track to senior role, 25%+ salary growth'}</li><li>Expected Case: Moderate scaling, 10-15% growth post-funding</li><li>Worst Case: Funding uncertainty, role instability</li></ul></div>
+                <div class="analysis-block"><div class="block-title">STEP 5 — Expected Path Value (EPV)</div><p>${optA.title} offers higher predictability with moderate variability. ${optB.title} presents wider outcome distribution — higher ceiling but lower floor. Expected value favors ${scoreA >= scoreB ? optA.title : optB.title}.</p></div>
+                <div class="analysis-block"><div class="block-title">STEP 6 — Recommendation</div><p>A structured evaluation suggests <strong>${recommendation}</strong> as the optimal selection.</p></div>
+                <div class="analysis-block"><div class="block-title">STEP 7 — Key Tradeoffs</div><p>1. <strong>Security vs Optionality</strong><br>2. <strong>Immediate Compensation vs Long-term Wealth</strong><br>3. <strong>Autonomy vs Structure</strong></p></div>
+                <div class="analysis-block"><div class="block-title">STEP 8 — One Overlooked Factor & Strategic Reflection</div><p><strong>One Overlooked Factor:</strong> Network effects and mentorship quality may impact 5-year trajectory.</p><p><strong>Strategic Reflection:</strong> Which option better positions you for opportunities in 3-5 years?</p></div>
+            `;
+        }
+
+        const holdAreaEl = document.getElementById('holdArea');
+        const progressFill = document.getElementById('progressFill');
+        const skeleton = document.createElement('div'); skeleton.className = 'skeleton-loading hidden'; skeleton.innerHTML = '<div class="skeleton-title"></div><div class="skeleton-line"></div>';
+        if(holdAreaEl) holdAreaEl.parentNode.insertBefore(skeleton, holdAreaEl.nextSibling);
+        let holdTimer = null, progressInterval = null;
+        const HOLD_MS = 3000;
+        function startProgress() { let start = Date.now(); progressInterval = setInterval(() => { let elapsed = Date.now() - start; let pct = Math.min(100, (elapsed / HOLD_MS) * 100); if(progressFill) progressFill.style.width = pct + '%'; if(pct >= 100) clearInterval(progressInterval); }, 16); }
+        function resetProgress() { if(progressInterval) clearInterval(progressInterval); if(progressFill) progressFill.style.width = '0%'; }
+        function triggerVibration() { holdAreaEl.classList.add('vibrate'); setTimeout(()=>holdAreaEl.classList.remove('vibrate'), 300); if(navigator.vibrate) navigator.vibrate([100,50,100]); cursor.classList.add('hold-active'); setTimeout(()=>cursor.classList.remove('hold-active'), 500); }
+        function onHoldStart(e) { e.preventDefault(); holdAreaEl.classList.add('pressed'); startProgress(); holdTimer = setTimeout(() => { triggerVibration(); skeleton.classList.remove('hidden'); setTimeout(() => { currentAnalysis = generateEliteAnalysis(); verdictContent.innerHTML = currentAnalysis; verdictDiv.classList.remove('hidden'); skeleton.classList.add('hidden'); holdAreaEl.style.background = '#4b2f8a'; setTimeout(()=>holdAreaEl.style.background='', 500); }, 150); resetProgress(); }, HOLD_MS); }
+        function onHoldEnd(e) { e.preventDefault(); holdAreaEl.classList.remove('pressed'); if(holdTimer) { clearTimeout(holdTimer); holdTimer=null; skeleton.classList.add('hidden'); } resetProgress(); }
+        if(holdAreaEl) { holdAreaEl.addEventListener('mousedown', onHoldStart); holdAreaEl.addEventListener('mouseup', onHoldEnd); holdAreaEl.addEventListener('mouseleave', onHoldEnd); holdAreaEl.addEventListener('touchstart', onHoldStart, {passive:false}); holdAreaEl.addEventListener('touchend', onHoldEnd); holdAreaEl.addEventListener('touchcancel', onHoldEnd); }
+
+        document.getElementById('explainBtn')?.addEventListener('click',()=>{ if(!currentAnalysis) { alert("Hold for verdict first."); return; } alert("SCORE BREAKDOWN\n\nPathBot Score combines Upside Potential, Risk Exposure, Flexibility, Growth, and Stability weighted by your priorities."); });
+        document.getElementById('exportBtn')?.addEventListener('click',()=>{ if(!currentAnalysis) return; const report = `PATHQUEST AI REPORT\n${new Date().toLocaleString()}\n\n${verdictContent.innerText}\n© 2026 Wendy Xie`; navigator.clipboard.writeText(report).then(()=>alert("Report copied.")); });
+        document.getElementById('rerunBtn')?.addEventListener('click',()=>{ currentAnalysis = generateEliteAnalysis(); verdictContent.innerHTML = currentAnalysis; alert("Analysis refreshed."); });
+        document.getElementById('copyBtn')?.addEventListener('click',()=>{ if(!currentAnalysis) return; const summary = `PathQuest Summary\nPriorities: ${interviewData.priorities.join(', ')}\nRecommendation: ${currentAnalysis.match(/<strong>(.*?)<\/strong>/)?.[1] || 'see analysis'}`; navigator.clipboard.writeText(summary).then(()=>alert('Copied.')); });
+
+        const chatMsgs = document.getElementById('chatMessages'), chatInp = document.getElementById('chatInput'), chatSend = document.getElementById('chatSendBtn'), chatToggle = document.getElementById('chatToggle'), chatPopup = document.getElementById('chatPopup');
+        chatToggle.addEventListener('click',()=>{ chatPopup.classList.toggle('minimized'); chatToggle.innerText=chatPopup.classList.contains('minimized')?'+':'−'; });
+        function addChatMessage(text, sender) { let d=document.createElement('div'); d.className='chat-message '+(sender==='user'?'user-message':'ai-message'); d.innerText=text; chatMsgs.appendChild(d); chatMsgs.scrollTop=chatMsgs.scrollHeight; }
+        function getDynamicResponse(q) { return "I can help compare options, explain scores, or analyze tradeoffs. Complete the interview, then hold for verdict."; }
+        function showTypingAndRespond(msg) { const typingDiv = document.createElement('div'); typingDiv.className = 'chat-message ai-message typing-indicator'; typingDiv.innerText = 'Analyzing...'; chatMsgs.appendChild(typingDiv); chatMsgs.scrollTop=chatMsgs.scrollHeight; setTimeout(() => { chatMsgs.removeChild(typingDiv); addChatMessage(getDynamicResponse(msg),'ai'); }, 500); }
+        chatSend.addEventListener('click', () => { let msg = chatInp.value.trim(); if (!msg) return; addChatMessage(msg, 'user'); chatInp.value = ''; showTypingAndRespond(msg); });
+        chatInp.addEventListener('keypress', (e) => { if (e.key === 'Enter') chatSend.click(); });
+        renderStep();
+    </script>
+</body>
+</html>
